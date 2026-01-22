@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>アセスメントツール</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- html2pdf.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap');
+        
+        html, body, #root { 
+            height: 100%; 
+            margin: 0; 
+            padding: 0; 
+            overflow: hidden; 
+            font-family: 'Noto Sans JP', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* PDF Styles */
+        .pdf-container { width: 190mm; background: white; color: black; padding: 5mm 0; }
+        .pdf-header { text-align: center; margin-bottom: 15px; }
+        .pdf-title { font-size: 22px; font-weight: bold; margin-bottom: 5px; }
+        .pdf-meta { display: flex; justify-content: space-between; border-bottom: 2px solid #333; padding-bottom: 8px; margin-bottom: 15px; font-size: 12px; }
+        
+        .pdf-category { 
+            break-before: auto; 
+            break-inside: auto; 
+            margin-top: 25px; 
+        }
+        .pdf-category:first-of-type { margin-top: 0; }
+        
+        .pdf-cat-title { 
+            break-after: avoid; 
+            background-color: #2b6cb0; 
+            color: #fff; 
+            padding: 6px 12px; 
+            font-size: 15px; 
+            border-radius: 4px; 
+            font-weight: bold; 
+            margin-bottom: 8px; 
+        }
+
+        .pdf-table { width: 100%; border-collapse: collapse; font-size: 11px; table-layout: fixed; border: 1px solid #cbd5e0; }
+        .pdf-table th, .pdf-table td { border: 1px solid #cbd5e0; padding: 6px; word-wrap: break-word; vertical-align: middle; }
+        .pdf-table th { background-color: #f7fafc; font-weight: bold; }
+        
+        .pdf-table tr { 
+            page-break-inside: avoid; 
+            break-inside: avoid;
+        }
+
+        .header-transition {
+            transition: max-height 0.3s ease-in-out, opacity 0.3s;
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body class="bg-slate-50">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useMemo } = React;
+
+        const ASSESSMENT_DATA = [
+            {
+                category: "健康・生活",
+                criteria: "【はい】いつも もしくは よく自分でできる、質問内容によく当てはまる。\n【いいえ】たまに もしくは ほとんど自分でできない、できる日もあればできない日もある。",
+                items: [
+                    { id: "h1", text: "十分な睡眠がとれて、規則正しい生活を送れている" },
+                    { id: "h2", text: "体調を崩すことが少ない" },
+                    { id: "h3", text: "過度に頑張り過ぎない" },
+                    { id: "h4", text: "決められた時間内にご飯を食べることができる" },
+                    { id: "h5", text: "食事のマナーを守って食べることができる(人に不快感を与えない食べ方をする)" },
+                    { id: "h6", text: "ズボン・スカートのホックを付けることができる" },
+                    { id: "h7", text: "ベルトを付けることができる" },
+                    { id: "h8", text: "シャツの裾をズボンの中に入れることができる" },
+                    { id: "h9", text: "気候に応じた衣服を着ることができる" },
+                    { id: "h10", text: "外出先のトイレに行くことができる" },
+                    { id: "h11", text: "1人でお風呂に入り、髪や体を洗うことができる" },
+                    { id: "h12", text: "寝癖を直すことができる" },
+                    { id: "h13", text: "食後に口の周りや手をきれいにしている" },
+                    { id: "h14", text: "気候や場に応じた衣服を着ることができる" },
+                    { id: "h15", text: "慣れた場所へ交通機関を利用して行ける" },
+                    { id: "h16", text: "学校へ1人もしくは、お友達と登校できる" },
+                    { id: "h17", text: "必要に応じて行き先をインターネット等を活用して調べることができる" },
+                    { id: "h18", text: "初めて行く場所へ、公共交通機関を利用して行くことができる" },
+                    { id: "h19", text: "忘れ物が少ない" },
+                    { id: "h20", text: "物を紛失することが少ない" },
+                    { id: "h21", text: "1人で学校などの準備ができる" },
+                    { id: "h22", text: "自分の部屋や身の回りの片付けができる" },
+                    { id: "h23", text: "時間を意識して行動することができる" },
+                    { id: "h24", text: "時計を読むことができる(デジタル、アナログどちらでも可)" },
+                    { id: "h25", text: "自分で時間を守ることができる" },
+                    { id: "h26", text: "生活スケジュールを自分で管理している" },
+                    { id: "h27", text: "余暇時間を自分で何をするか考えて過ごすことができる" },
+                    { id: "h28", text: "硬貨や紙幣の種類や価値が分かる(例: 10円玉は50円玉より大きい)" },
+                    { id: "h29", text: "自分で必要な金額を支払い、買い物することができる" },
+                    { id: "h30", text: "お釣りの計算ができる" },
+                    { id: "h31", text: "お小遣いを計画的に使うことができる" }
+                ]
+            },
+            {
+                category: "感覚",
+                criteria: "【はい】毎日見られる もしくは 月の半分以上見られる\n【いいえ】1度も見られない もしくは 月に数回程度見られる",
+                items: [
+                    { id: "s1", text: "活動や学習中に席を離れてしまう", type: "neg" },
+                    { id: "s2", text: "椅子を後ろに傾けたり、揺らしたりして座る", type: "neg" },
+                    { id: "s3", text: "固くて弾力のある食べ物を好む", type: "neg" },
+                    { id: "s4", text: "先生や友達にベタベタする", type: "neg" },
+                    { id: "s5", text: "人や物の臭いを確かめることがある", type: "neg" },
+                    { id: "s6", text: "名前を呼ばれても気づかないことがある", type: "neg" },
+                    { id: "s7", text: "怪我に気づかないことがある", type: "neg" },
+                    { id: "s8", text: "「人に触れられても気づかないことがある", type: "neg" },
+                    { id: "s9", text: "「物を扱うときの力がつよい(例: ドアを勢いよく閉めるなど)", type: "neg" },
+                    { id: "s10", text: "力加減が分からない", type: "neg" },
+                    { id: "s11", text: "衣服が少しでも汚れることや濡れることを嫌がる", type: "neg" },
+                    { id: "s12", text: "手が汚れることを嫌がる", type: "neg" },
+                    { id: "s13", text: "洗髪や散髪、歯磨き、爪切り、耳かきを嫌がる", type: "neg" },
+                    { id: "s14", text: "特定の素材や感触のある服を着たがらない", type: "neg" },
+                    { id: "s15", text: "不安定な場所や高い場所を過度に怖がる", type: "neg" },
+                    { id: "s16", text: "突然、押されたりすると怒る", type: "neg" },
+                    { id: "s17", text: "特定の音や声を嫌がる", type: "neg" },
+                    { id: "s18", text: "騒がしい場所を嫌がる", type: "neg" },
+                    { id: "s19", text: "蛍光灯やLEDの光を嫌がる", type: "neg" },
+                    { id: "s20", text: "突然、目を塞いだり目を細める", type: "neg" },
+                    { id: "s21", text: "特定の嫌いなにおいがある", type: "neg" },
+                    { id: "s22", text: "ご飯を食べる時に鼻をつまむ", type: "neg" },
+                    { id: "s23", text: "食べ物の好き嫌いが多い(偏食がある)", type: "neg" }
+                ]
+            },
+            {
+                category: "運動",
+                criteria: "【はい】質問内容によく当てはまる、よくできる\n【いいえ】当てはまらない、できない、課題がある",
+                items: [
+                    { id: "m1", text: "姿勢を保つことができる" },
+                    { id: "m2", text: "立っている時はまっすぐ姿勢を保てる" },
+                    { id: "m3", text: "座っている時に姿勢が崩れることが少ない" },
+                    { id: "m4", text: "10歩程度、手押し車で前へ進むことができる" },
+                    { id: "m5", text: "寄り目ができる" },
+                    { id: "m6", text: "バウンドする小さいボールをキャッチできる" },
+                    { id: "m7", text: "約1m離れたところから投げられた小さなボールをキャッチできる" },
+                    { id: "m8", text: "何もない所でよくつまずいて転ぶ", type: "neg" },
+                    { id: "m9", text: "物によくぶつかる", type: "neg" },
+                    { id: "m10", text: "遊具で安全に遊ぶことができる" },
+                    { id: "m11", text: "運動の苦手さや不器用さを感じない" },
+                    { id: "m12", text: "初めて経験する運動にも挑戦することができる" },
+                    { id: "m13", text: "繰り返ししている運動は上手にできるようになる" },
+                    { id: "m14", text: "球技が苦手", type: "neg" },
+                    { id: "m15", text: "体操や踊り等を同年齢と同じくらいの期間で習得する" }
+                ]
+            },
+            {
+                category: "手指",
+                criteria: "【はい】よくできる、当てはまる\n【いいえ】できない、同年齢に比べ課題がある",
+                items: [
+                    { id: "f1", text: "鉄棒にぶら下がることが10秒以上できる" },
+                    { id: "f2", text: "目を閉じたまま、触れられた指がどれか分かる" },
+                    { id: "f3", text: "目を閉じた状態で丸・四角・三角の形を識別できる" },
+                    { id: "f4", text: "指先のタッピングができる" },
+                    { id: "f5", text: "蝶々結びができる" },
+                    { id: "f6", text: "立体の制作物を作ることができる" },
+                    { id: "f7", text: "刃物を注意して扱える" },
+                    { id: "f8", text: "道具を正しく使うことができる" },
+                    { id: "f9", text: "同年齢と同じように細かい作業ができる" },
+                    { id: "f10", text: "集中して作業を続けられる" },
+                    { id: "f11", text: "作業工程を理解できる" },
+                    { id: "f12", text: "正確に制作物を作り上げることができる" },
+                    { id: "f13", text: "同年齢と同じくらいの速度で作業できる" },
+                    { id: "f14", text: "繰り返すことで作業が上達する" },
+                    { id: "f15", text: "分からないことは質問や手本で解決できる" },
+                    { id: "f16", text: "形が整った文字を書くことができる" },
+                    { id: "f17", text: "ノートのマスに合わせて書ける" },
+                    { id: "f18", text: "板書を時間内にノートに写せる" },
+                    { id: "f19", text: "同年齢と同じくらいの速さで書ける" }
+                ]
+            },
+            {
+                category: "言語コミュニケーション",
+                criteria: "【はい】よくできる、当てはまる\n【いいえ】当てはまらない、課題がある",
+                items: [
+                    { id: "l1", text: "質問に対して答えることができる" },
+                    { id: "l2", text: "説明を理解して作業に取り組める" },
+                    { id: "l3", text: "小集団場面での指示が理解できる" },
+                    { id: "l4", text: "一斉指示の理解ができる" },
+                    { id: "l5", text: "同年齢に比べて語彙が少ないと感じる", type: "neg" },
+                    { id: "l6", text: "同年齢に比べて言葉の意味を知らない", type: "neg" },
+                    { id: "l7", text: "「あれ、それ」で伝えることが多い", type: "neg" },
+                    { id: "l8", text: "スムーズにことばにすることができない", type: "neg" },
+                    { id: "l9", text: "流暢に話すことができる" },
+                    { id: "l10", text: "明瞭な言葉で伝えることができる" },
+                    { id: "l11", text: "発音を誤ることなく話せる" },
+                    { id: "l12", text: "状況に合わせた声の大きさで話せる" },
+                    { id: "l13", text: "出来事を部分的に伝えられる" },
+                    { id: "l14", text: "目の前の出来事について説明できる" },
+                    { id: "l15", text: "出来事を順序立てて説明できる" },
+                    { id: "l16", text: "助詞（は・が・に等）を使って説明できる" },
+                    { id: "l17", text: "本やTVの内容について説明できる" },
+                    { id: "l18", text: "報告・連絡・相談ができる" }
+                ]
+            },
+            {
+                category: "認知",
+                criteria: "【はい】当てはまる、正解できる\n【いいえ】当てはまらない、間違えることが多い",
+                items: [
+                    { id: "c1", text: "活動が終わるまで集中できる" },
+                    { id: "c2", text: "1つのことに没頭し過ぎることがない" },
+                    { id: "c3", text: "周囲に左右されず集中力を保てる" },
+                    { id: "c4", text: "文字や行を飛ばさずに読める" },
+                    { id: "c5", text: "読み間違えずに音読ができる" },
+                    { id: "c6", text: "省略せずに文章を読める" },
+                    { id: "c7", text: "文字のまとまりで読める" },
+                    { id: "c8", text: "言葉を言い間違えることが少ない" },
+                    { id: "c9", text: "小さい「っ」や「ょ」を正しく読める" },
+                    { id: "c10", text: "「うさぎ」の音の数がわかる(3個)" },
+                    { id: "c11", text: "「かたつむり」の音の数がわかる(5個)" },
+                    { id: "c12", text: "「いるか」を逆さまに言える(かるい)" },
+                    { id: "c13", text: "「かえる」を逆さまに言える(るえか)" },
+                    { id: "c14", text: "「ひまわり」から「わ」を取れる(ひまり)" },
+                    { id: "c15", text: "「にわかとり」から「か」を取れる(にわとり)" },
+                    { id: "c16", text: "しりとりができる" },
+                    { id: "c17", text: "文の中から単語を探し出せる" },
+                    { id: "c18", text: "逆唱課題（数字）ができる" },
+                    { id: "c19", text: "同年齢と同じくらい漢字を読める" },
+                    { id: "c20", text: "習った英単語を覚えられる" },
+                    { id: "c21", text: "書く時に文字を思い出すのに時間がかかる", type: "neg" },
+                    { id: "c22", text: "「っ」や拗音を書き間違える", type: "neg" },
+                    { id: "c23", text: "漢字を読めるが書くことができない", type: "neg" },
+                    { id: "c24", text: "へんや作りを反対に書くことがある", type: "neg" },
+                    { id: "c25", text: "バラバラの筆順で書く", type: "neg" },
+                    { id: "c26", text: "国語の文章問題を解くことができる" },
+                    { id: "c27", text: "計算ができる" },
+                    { id: "c28", text: "算数・数学の文章問題ができる" }
+                ]
+            },
+            {
+                category: "社会性",
+                criteria: "【はい】いつも もしくは よく見られる、当てはまる\n【いいえ】たまに もしくは ほとんど見られない",
+                items: [
+                    { id: "soc1", text: "集団活動への参加を嫌がることが多い", type: "neg" },
+                    { id: "soc2", text: "友達の輪に入れず1人でいることが多い", type: "neg" },
+                    { id: "soc3", text: "一般的な決まりやルールを守れない", type: "neg" },
+                    { id: "soc4", text: "負けそうになるとその場を離れる", type: "neg" },
+                    { id: "soc5", text: "注意や指摘を受け入れられないことが多い", type: "neg" },
+                    { id: "soc6", text: "次の行動にスムーズに移れない", type: "neg" },
+                    { id: "soc7", text: "気持ちの切り替えに時間がかかる", type: "neg" },
+                    { id: "soc8", text: "融通が利かない", type: "neg" },
+                    { id: "soc9", text: "順番を待つことが苦手", type: "neg" },
+                    { id: "soc10", text: "我慢することが苦手", type: "neg" },
+                    { id: "soc11", text: "思いつくことをすぐ口に出してしまう", type: "neg" },
+                    { id: "soc12", text: "暴言や乱暴な行動が多い", type: "neg" },
+                    { id: "soc13", text: "自分の興味を一方的に話してしまう", type: "neg" },
+                    { id: "soc14", text: "場面に合わない発言をしてしまう", type: "neg" },
+                    { id: "soc15", text: "相手の気持ちを理解することが苦手", type: "neg" },
+                    { id: "soc16", text: "冗談が通じない、言葉通り受けてしまう", type: "neg" },
+                    { id: "soc17", text: "本音と建前の区別がつかない", type: "neg" },
+                    { id: "soc18", text: "相手との距離が近くなりやすい", type: "neg" },
+                    { id: "soc19", text: "係や役割を守れない", type: "neg" },
+                    { id: "soc20", text: "相手の主張を受け入れられない", type: "neg" }
+                ]
+            }
+        ];
+
+        const App = () => {
+            const [answers, setAnswers] = useState({});
+            const [itemNotes, setItemNotes] = useState({});
+            const [childName, setChildName] = useState("");
+            const [assessmentDate, setAssessmentDate] = useState(new Date().toISOString().split('T')[0]);
+            const [activeTab, setActiveTab] = useState(0);
+            const [exporting, setExporting] = useState(false);
+            const [isMenuOpen, setIsMenuOpen] = useState(true);
+            const [validationErrors, setValidationErrors] = useState(null);
+            const fileInputRef = useRef(null);
+            const pdfContentRef = useRef(null);
+
+            const requiredCount = useMemo(() => ASSESSMENT_DATA.reduce((acc, cat) => acc + cat.items.length, 0), []);
+            const answeredCount = Object.keys(answers).length;
+            const progress = (answeredCount / requiredCount) * 100;
+
+            const checkValidation = () => {
+                const errors = [];
+                ASSESSMENT_DATA.forEach((cat, idx) => {
+                    const missingInCat = cat.items.filter(item => !answers[item.id]);
+                    if (missingInCat.length > 0) {
+                        errors.push({ idx, category: cat.category, count: missingInCat.length });
+                    }
+                });
+                return errors;
+            };
+
+            const exportToPDF = async () => {
+                if (!childName.trim()) {
+                    setValidationErrors([{ category: "基本情報", count: "氏名が未入力です" }]);
+                    return;
+                }
+
+                const errors = checkValidation();
+                if (errors.length > 0) {
+                    setValidationErrors(errors);
+                    return;
+                }
+
+                setValidationErrors(null);
+                setExporting(true);
+                
+                const element = pdfContentRef.current;
+                const opt = {
+                    margin: [20, 10, 20, 10],
+                    filename: `アセスメントシート_${childName}_${assessmentDate}.pdf`,
+                    image: { type: 'jpeg', quality: 0.98 },
+                    html2canvas: { scale: 2, useCORS: true, scrollY: 0 },
+                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                    pagebreak: { mode: ['css', 'legacy'] }
+                };
+
+                const dataStr = JSON.stringify({ childName, assessmentDate, answers, itemNotes });
+                const payload = btoa(unescape(encodeURIComponent(dataStr)));
+
+                try {
+                    await html2pdf().set(opt).from(element).toPdf().get('pdf').then(pdf => {
+                        pdf.setProperties({ keywords: `assessment-payload:${payload}` });
+                    }).save();
+                } catch (e) {
+                    console.error(e);
+                } finally {
+                    setExporting(false);
+                }
+            };
+
+            const handleFile = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    try {
+                        const content = new TextDecoder().decode(new Uint8Array(ev.target.result));
+                        const marker = "assessment-payload:";
+                        const idx = content.indexOf(marker);
+                        if (idx !== -1) {
+                            const base64 = content.substring(idx + marker.length, content.indexOf(')', idx)).trim();
+                            const data = JSON.parse(decodeURIComponent(escape(atob(base64))));
+                            setChildName(data.childName || "");
+                            setAssessmentDate(data.assessmentDate || "");
+                            setAnswers(data.answers || {});
+                            setItemNotes(data.itemNotes || {});
+                            setValidationErrors(null);
+                        }
+                    } catch (err) { console.error("Restore failed"); }
+                };
+                reader.readAsArrayBuffer(file);
+            };
+
+            return (
+                <div className="flex flex-col h-full w-full max-w-5xl mx-auto bg-white shadow-2xl overflow-hidden relative">
+                    {validationErrors && (
+                        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[100] p-4">
+                            <div className="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl border-4 border-rose-500">
+                                <h2 className="text-xl font-black text-rose-600 mb-4 flex items-center gap-2">
+                                    <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" /></svg>
+                                    未入力があります
+                                </h2>
+                                <ul className="space-y-2 mb-6 max-h-60 overflow-y-auto pr-2">
+                                    {validationErrors.map((err, i) => (
+                                        <li key={i} className="flex justify-between items-center text-sm font-bold p-2 bg-rose-50 rounded-lg text-rose-700">
+                                            <span>{err.category}</span>
+                                            <span className="bg-rose-200 px-2 py-0.5 rounded-full text-xs">{typeof err.count === 'number' ? `${err.count}件` : err.count}</span>
+                                        </li>
+                                    ))}
+                                </ul>
+                                <button onClick={() => setValidationErrors(null)} className="w-full py-3 bg-slate-900 text-white rounded-xl font-black hover:bg-slate-800 transition-colors">入力を続ける</button>
+                            </div>
+                        </div>
+                    )}
+
+                    <header className="bg-slate-900 px-4 py-3 text-white shrink-0 flex items-center justify-between border-b border-slate-800">
+                        <div className="flex flex-col flex-1">
+                            <h1 className="text-sm font-black tracking-tight flex items-center gap-2">
+                                <span className="bg-blue-600 px-1.5 py-0.5 rounded text-[10px]">AS</span>
+                                {childName || "未入力"} - アセスメントシート
+                            </h1>
+                            <div className="flex items-center gap-2 mt-1">
+                                <div className="w-full max-w-[150px] bg-slate-700 h-1.5 rounded-full overflow-hidden">
+                                    <div className="bg-blue-400 h-full transition-all duration-500" style={{ width: `${progress}%` }}></div>
+                                </div>
+                                <span className="text-[10px] text-slate-400 font-bold whitespace-nowrap">{answeredCount}/{requiredCount}</span>
+                            </div>
+                        </div>
+                        <button onClick={() => setIsMenuOpen(!isMenuOpen)} className="ml-4 p-2 rounded-lg bg-slate-800 text-slate-400">
+                            <svg className={`w-5 h-5 transition-transform ${isMenuOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
+                        </button>
+                    </header>
+
+                    <div className={`header-transition bg-slate-50 border-b ${isMenuOpen ? 'max-h-[500px] p-4' : 'max-h-0 py-0 px-4 opacity-0'}`}>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                            <div>
+                                <label className="text-[10px] font-bold text-slate-400 block mb-1">対象者名</label>
+                                <input type="text" className="w-full p-2 border-2 border-slate-200 rounded-lg outline-none focus:border-blue-500 font-bold text-xs" placeholder="氏名を入力" value={childName} onChange={e => setChildName(e.target.value)} />
+                            </div>
+                            <div>
+                                <label className="text-[10px] font-bold text-slate-400 block mb-1">評価実施日</label>
+                                <input type="date" className="w-full p-2 border-2 border-slate-200 rounded-lg outline-none focus:border-blue-500 font-bold text-xs" value={assessmentDate} onChange={e => setAssessmentDate(e.target.value)} />
+                            </div>
+                            <div className="flex gap-2 sm:col-span-2">
+                                <button onClick={() => fileInputRef.current.click()} className="flex-1 px-4 py-2 bg-white border-2 border-slate-200 rounded-lg hover:bg-slate-100 font-bold text-[10px] transition-all">PDFから復元</button>
+                                <input type="file" hidden ref={fileInputRef} accept=".pdf" onChange={handleFile} />
+                                <button onClick={exportToPDF} disabled={exporting} className={`flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-bold text-[10px] shadow-lg transition-all ${exporting ? 'opacity-50' : ''}`}>
+                                    {exporting ? '生成中...' : 'PDF保存'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <nav className="flex bg-slate-100 border-b overflow-x-auto scrollbar-hide shrink-0">
+                        {ASSESSMENT_DATA.map((cat, i) => {
+                            const missing = ASSESSMENT_DATA[i].items.filter(item => !answers[item.id]).length;
+                            return (
+                                <button key={i} onClick={() => setActiveTab(i)} className={`px-4 py-3 text-[10px] font-black transition-all border-b-2 shrink-0 relative ${activeTab === i ? "border-blue-600 text-blue-700 bg-white" : "border-transparent text-slate-400"}`}>
+                                    {cat.category}
+                                    {missing > 0 && <span className="absolute top-1 right-1 h-3 w-3 bg-rose-500 rounded-full text-[8px] text-white flex items-center justify-center font-black">!</span>}
+                                </button>
+                            );
+                        })}
+                    </nav>
+
+                    <div className="flex-1 overflow-y-auto bg-white scroll-smooth touch-pan-y relative">
+                        <div className="px-4 py-3 bg-blue-50 border-b border-blue-100 sticky top-0 z-10">
+                            <p className="text-[10px] font-black text-blue-700 uppercase mb-0.5">判断基準</p>
+                            <p className="text-xs text-blue-600 font-bold whitespace-pre-wrap">{ASSESSMENT_DATA[activeTab].criteria}</p>
+                        </div>
+
+                        <div className="divide-y divide-slate-100">
+                            {ASSESSMENT_DATA[activeTab].items.map((item, i) => (
+                                <div key={item.id} className="p-4 flex flex-col md:flex-row md:items-start gap-4">
+                                    <div className="flex-1">
+                                        <div className="text-sm font-bold text-slate-700">
+                                            <div className={!answers[item.id] ? "text-slate-800" : "text-slate-500"}>
+                                                {i + 1}. {item.text}
+                                                {item.type === 'neg' && <span className="ml-2 px-1 py-0.5 bg-rose-50 text-rose-500 text-[8px] font-black rounded border border-rose-100">要観察</span>}
+                                            </div>
+                                        </div>
+                                        <input type="text" placeholder="メモ（任意）" className="w-full mt-2 p-2 bg-slate-50 border border-slate-200 rounded-lg text-[10px] outline-none" value={itemNotes[item.id] || ""} onChange={(e) => setItemNotes({...itemNotes, [item.id]: e.target.value})} />
+                                    </div>
+                                    <div className="flex gap-2 shrink-0 justify-end">
+                                        <button onClick={() => setAnswers({...answers, [item.id]: 'yes'})} className={`w-16 py-2 rounded-xl text-xs font-black border-2 transition-all ${answers[item.id] === 'yes' ? 'bg-green-500 border-green-500 text-white shadow-md' : 'bg-white border-slate-200 text-slate-400'}`}>はい</button>
+                                        <button onClick={() => setAnswers({...answers, [item.id]: 'no'})} className={`w-16 py-2 rounded-xl text-xs font-black border-2 transition-all ${answers[item.id] === 'no' ? 'bg-rose-500 border-rose-500 text-white shadow-md' : 'bg-white border-slate-200 text-slate-400'}`}>いいえ</button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                        <div className="h-48"></div>
+                    </div>
+
+                    <footer className="px-4 py-2 bg-slate-900 border-t border-slate-800 flex justify-between items-center text-[8px] text-slate-500 font-bold shrink-0">
+                        <span>© ASSESSMENT TOOL</span>
+                        <span className="text-blue-400 uppercase tracking-widest">Metadata Support</span>
+                    </footer>
+
+                    {/* PDF用隠しレイアウト */}
+                    <div style={{ position: "absolute", left: "-9999px" }}>
+                        <div ref={pdfContentRef} className="pdf-container">
+                            <div className="pdf-header">
+                                <div className="pdf-title">アセスメントシート (評価記録)</div>
+                            </div>
+                            <div className="pdf-meta">
+                                <span>氏名: <strong>{childName}</strong> 様</span>
+                                <span>実施日: <strong>{assessmentDate}</strong></span>
+                            </div>
+                            {ASSESSMENT_DATA.map((cat, i) => (
+                                <div key={i} className="pdf-category">
+                                    <div className="pdf-cat-title">{cat.category}</div>
+                                    <div style={{fontSize: '9px', marginBottom: '8px', color: '#4a5568'}}>判断基準: {cat.criteria}</div>
+                                    <table className="pdf-table">
+                                        <thead>
+                                            <tr><th style={{width:'75%'}}>評価項目</th><th style={{width:'12.5%'}}>はい</th><th style={{width:'12.5%'}}>いいえ</th></tr>
+                                        </thead>
+                                        <tbody>
+                                            {cat.items.map((item, j) => (
+                                                <tr key={j}>
+                                                    <td>
+                                                        <div style={{fontWeight: answers[item.id] ? 'bold' : 'normal'}}>{item.text}</div>
+                                                        {itemNotes[item.id] && <div style={{fontSize: '8px', color: '#718096', marginTop: '2px', borderLeft: '1.5px solid #edf2f7', paddingLeft: '4px'}}>メモ: {itemNotes[item.id]}</div>}
+                                                    </td>
+                                                    <td style={{textAlign:'center', fontWeight:'bold'}}>{answers[item.id] === 'yes' ? '●' : ''}</td>
+                                                    <td style={{textAlign:'center', fontWeight:'bold'}}>{answers[item.id] === 'no' ? '●' : ''}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>

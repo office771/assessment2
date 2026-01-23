@@ -401,7 +401,15 @@
                         </button>
                     </header>
 
-                    <div className={`header-transition bg-slate-50 border-b ${isMenuOpen ? 'max-h-[500px] p-4' : 'max-h-0 py-0 px-4 opacity-0'}`}>
+                    <div className={`header-transition bg-slate-50 border-b ${isMenuOpen ? 'max-h-[600px] p-4' : 'max-h-0 py-0 px-4 opacity-0'}`}>
+                        {/* プライバシーポリシー案内（追加） */}
+                        <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-xl flex gap-3 items-start">
+                            <div className="bg-blue-600 text-white rounded-full w-5 h-5 flex items-center justify-center shrink-0 text-[10px] font-bold mt-0.5">!</div>
+                            <p className="text-[11px] text-blue-800 font-bold leading-relaxed">
+                                本ツールで入力されたデータは、すべてお客様のブラウザ内でのみ処理されます。サーバーへの送信や保存は一切行われません。
+                            </p>
+                        </div>
+
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                             <div>
                                 <label className="text-[10px] font-bold text-slate-400 block mb-1">対象者名</label>
@@ -461,9 +469,14 @@
                         <div className="h-48"></div>
                     </div>
 
-                    <footer className="px-4 py-2 bg-slate-900 border-t border-slate-800 flex justify-between items-center text-[8px] text-slate-500 font-bold shrink-0">
-                        <span>© ASSESSMENT TOOL</span>
-                        <span className="text-blue-400 uppercase tracking-widest">Metadata Support</span>
+                    <footer className="px-4 py-2 bg-slate-900 border-t border-slate-800 flex flex-col items-center gap-1 shrink-0">
+                        <div className="w-full flex justify-between items-center text-[8px] text-slate-500 font-bold">
+                            <span>© ASSESSMENT TOOL</span>
+                            <span className="text-blue-400 uppercase tracking-widest">Metadata Support</span>
+                        </div>
+                        <div className="text-[8px] text-slate-600 font-medium text-center leading-tight">
+                            本ツールで入力されたデータは、すべてお客様のブラウザ内でのみ処理されます。サーバーへの送信や保存は一切行われません。
+                        </div>
                     </footer>
 
                     {/* PDF用隠しレイアウト */}
@@ -490,6 +503,7 @@
                                                     <td>
                                                         <div style={{fontWeight: answers[item.id] ? 'bold' : 'normal'}}>{item.text}</div>
                                                         {itemNotes[item.id] && <div style={{fontSize: '8px', color: '#718096', marginTop: '2px', borderLeft: '1.5px solid #edf2f7', paddingLeft: '4px'}}>メモ: {itemNotes[item.id]}</div>}
+                                                        {item.type === 'neg' && <span style={{fontSize: '8px', color: '#e53e3e'}}> (要観察)</span>}
                                                     </td>
                                                     <td style={{textAlign:'center', fontWeight:'bold'}}>{answers[item.id] === 'yes' ? '●' : ''}</td>
                                                     <td style={{textAlign:'center', fontWeight:'bold'}}>{answers[item.id] === 'no' ? '●' : ''}</td>
